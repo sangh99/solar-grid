@@ -1,0 +1,22 @@
+{
+  "stack_pack_id": "hackathon-web",
+  "stack_pack_version": "1.0.0",
+  "directories": [
+    "frontend",
+    "backend",
+    "docs"
+  ],
+  "devenv_keywords": [
+    "node",
+    "python"
+  ],
+  "preview": {
+    "mode": "docker-compose",
+    "manifest": ".sdlc/preview.yaml",
+    "exec_service": "api"
+  },
+  "scaffold": {
+    "engine": "copier",
+    "template_ref": "marketplace://stacks/hackathon-web/template"
+  }
+}

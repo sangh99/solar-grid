@@ -1,0 +1,5 @@
+mode: docker-compose
+manifest: .sdlc/preview.yaml
+exec_service: api
+source: stack_pack
+pack_id: hackathon-web
