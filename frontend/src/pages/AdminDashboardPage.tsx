@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import L from "leaflet";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import L from "../lib/leaflet-cluster";
 import "leaflet/dist/leaflet.css";
-import "leaflet.markercluster";
 import "leaflet.markercluster/dist/MarkerCluster.css";
 import "leaflet.markercluster/dist/MarkerCluster.Default.css";
 import {
@@ -16,6 +15,7 @@ import { formatCapacity, formatDate, formatNumber, stateBadge } from "../kit/for
 import { AdminShell } from "../kit/shell";
 import { SlaBadge, StatusBadge } from "../kit/ui";
 import { DormantButton, DormantState } from "../kit/dormant";
+import { ErrorBoundary, MapErrorCard } from "../kit/error-boundary";
 
 type View = "map" | "list" | "offline";
 
@@ -29,8 +29,11 @@ const STATUS_FILTERS: { key: string; label: string; icon: string; cls: string; t
 
 export default function AdminDashboardPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const queue = useAsync(() => api.queue(), []);
-  const [view, setView] = useState<View>("map");
+  // The error-boundary fallback links here with state { view: "list" }.
+  const [view, setView] = useState<View>(
+    () => (location.state as { view?: View } | null)?.view ?? "map");
   const [status, setStatus] = useState("ALL");
   const [q, setQ] = useState("");
   const [sort, setSort] = useState("sla");
@@ -164,7 +167,12 @@ export default function AdminDashboardPage() {
                   ) : queue.loading ? (
                     <div className="skeleton h-72 rounded-xl" aria-label="Loading map" />
                   ) : (
-                    <MapCanvas markers={queue.data?.markers ?? []} onOpen={(id) => navigate(`/admin-application-detail?id=${id}`)} />
+                    <ErrorBoundary
+                      fallback={(error) => (
+                        <MapErrorCard message={error.message} onWorkFromList={() => setView("list")} />
+                      )}>
+                      <MapCanvas markers={queue.data?.markers ?? []} onOpen={(id) => navigate(`/admin-application-detail?id=${id}`)} />
+                    </ErrorBoundary>
                   )}
                   <div aria-label="Map legend" className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border pt-3 text-xs font-medium">
                     {[["chart-1", "Submitted"], ["success", "Approved"], ["accent", "With conditions"], ["error", "Rejected"]].map(([token, label]) => (
@@ -446,10 +454,8 @@ function MapCanvas({ markers, onOpen }: { markers: Marker[]; onOpen: (id: number
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    const group = (L as unknown as { markerClusterGroup: (o?: object) => L.LayerGroup })
-      .markerClusterGroup({ showCoverageOnHover: false, maxClusterRadius: 40 });
+    const group = markerLayerGroup();
     markers.forEach((m) => {
-      const color = `rgb(var(--${m.color === "chart-1" ? "chart-1" : m.color}))`;
       const icon = L.divIcon({
         className: "",
         html: `<span class="marker-pin" style="display:block;background:${cssColor(m.color)}"></span>`,
@@ -462,21 +468,21 @@ function MapCanvas({ markers, onOpen }: { markers: Marker[]; onOpen: (id: number
         `<p style="margin:2px 0;font-size:12px;color:#4a6560">${m.applicant} · ${m.city} · ${m.kwp} kWp</p>` +
         `<a href="#" data-open="${m.id}" style="color:#0c3b39;font-weight:700;font-size:12px">Open dossier →</a></div>`);
       group.addLayer(marker);
-      void color;
     });
     map.addLayer(group);
-    map.on("popupopen", (e: L.PopupEvent) => {
+    const onPopupOpen = (e: L.PopupEvent) => {
       const link = (e.popup.getElement() as HTMLElement | null)?.querySelector("[data-open]");
       link?.addEventListener("click", (ev) => {
         ev.preventDefault();
         onOpen(Number((link as HTMLElement).getAttribute("data-open")));
       });
-    });
+    };
+    map.on("popupopen", onPopupOpen);
     if (markers.length) {
       map.fitBounds(L.latLngBounds(markers.map((m) => [m.lat, m.lng] as [number, number])),
         { padding: [24, 24] });
     }
-    return () => { map.removeLayer(group); };
+    return () => { map.off("popupopen", onPopupOpen); map.removeLayer(group); };
   }, [markers, onOpen]);
 
   return (
@@ -490,6 +496,22 @@ function MapCanvas({ markers, onOpen }: { markers: Marker[]; onOpen: (id: number
         className={`h-72 w-full overflow-hidden rounded-xl border border-border sm:h-96 ${tilesFailed ? "bg-surface-alt" : ""}`} />
     </div>
   );
+}
+
+let clusterWarningLogged = false;
+
+/** Clustered layer when the plugin registered, plain layer group otherwise. */
+function markerLayerGroup(): L.LayerGroup {
+  const factory = (L as unknown as { markerClusterGroup?: (o?: object) => L.LayerGroup })
+    .markerClusterGroup;
+  if (typeof factory === "function") {
+    return factory.call(L, { showCoverageOnHover: false, maxClusterRadius: 40 });
+  }
+  if (!clusterWarningLogged) {
+    clusterWarningLogged = true;
+    console.warn("Marker clustering is unavailable — rendering unclustered pins.");
+  }
+  return L.layerGroup();
 }
 
 function cssColor(token: string): string {
