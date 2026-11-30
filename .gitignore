@@ -1,0 +1,69 @@
+# Dependencies
+node_modules/
+.pnp/
+.pnp.js
+vendor/
+
+dist/
+build/
+out/
+.next/
+.nuxt/
+.vite/
+.output/
+*.tsbuildinfo
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+.venv/
+venv/
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+
+# IDE & OS
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.idea/
+.vscode/
+
+# Test & coverage
+coverage/
+.nyc_output/
+htmlcov/
+.pytest_cache/
+
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Playwright
+.playwright-mcp/
+test-results/
+playwright-report/
+
+# Nix / devenv
+.devenv/
+.direnv/
+devenv.local.nix
+
+# Platform (SDLC)
+# NOTE: pages/ and *.design.json are deliberately NOT ignored. They hold the
+# approved UI/UX design (canvas HTML + theme CSS), which is product input the
+# implementation agent must convert into the target stack. Ignoring them keeps
+# them untracked, and implementation runs in a git worktree that only
+# materializes tracked files -- so the agent would never see the design.
+.sdlc/output/
+.sdlc/evidence/
+.opencode/
+.claude/
+opencode.json
+CLAUDE.md
