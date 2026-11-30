@@ -91,14 +91,14 @@ function Editor({ initial, meta, disclaimer }: {
             Edit a threshold, preview the impact, then save or reset to the EU default set.
           </p>
         </div>
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="flex flex-col gap-2 sm:flex-row sm:shrink-0 sm:items-center">
           <button type="button" onClick={reset} disabled={busy} data-testid="admin-rules-settings.button.i-want-to-reset-to-eu-defaults"
-            className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-border px-6 py-3 text-sm font-semibold sm:w-auto">
-            <RotateCcw className="h-4 w-4" />I want to reset to EU defaults
+            className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-border px-6 py-3 text-sm font-semibold whitespace-nowrap sm:w-auto">
+            <RotateCcw className="h-4 w-4" />Reset to EU defaults
           </button>
           <button type="button" onClick={save} disabled={busy} data-testid="admin-rules-settings.link.i-want-to-save-the-rule-set"
-            className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground disabled:opacity-50 sm:w-auto">
-            <Save className="h-4 w-4" />I want to save the rule set
+            className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground whitespace-nowrap disabled:opacity-50 sm:w-auto">
+            <Save className="h-4 w-4" />Save the rule set
           </button>
         </div>
       </div>
@@ -163,7 +163,7 @@ function Editor({ initial, meta, disclaimer }: {
         </div>
         <div className="flex flex-col gap-3 border-t border-border bg-surface-alt/60 px-4 py-4 sm:flex-row sm:items-center sm:px-6">
           <button type="button" onClick={simulate} disabled={busy} data-testid="admin-rules-settings.button.i-want-to-preview-the-impact"
-            className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground disabled:opacity-50 sm:w-auto">
+            className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground whitespace-nowrap disabled:opacity-50 sm:w-auto">
             <FlaskConical className="h-4 w-4" />I want to preview the impact
           </button>
           <p className="text-sm text-muted-foreground">

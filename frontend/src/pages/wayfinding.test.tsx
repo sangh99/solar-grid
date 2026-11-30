@@ -89,4 +89,16 @@ describe("breadcrumb trails", () => {
     expect(screen.getByTestId("admin-rules-settings.link.back-to-review-queue"))
       .toHaveAttribute("href", "/admin-dashboard");
   });
+
+  it("rules settings: header actions read as commands, not 'I want to' sentences", async () => {
+    renderAt(<AdminRulesPage />, "/admin-rules-settings");
+    expect(await screen.findByTestId("admin-rules-settings.button.i-want-to-reset-to-eu-defaults"))
+      .toHaveTextContent(/^Reset to EU defaults$/);
+    expect(screen.getByTestId("admin-rules-settings.link.i-want-to-save-the-rule-set"))
+      .toHaveTextContent(/^Save the rule set$/);
+    for (const id of ["admin-rules-settings.button.i-want-to-reset-to-eu-defaults",
+      "admin-rules-settings.link.i-want-to-save-the-rule-set"]) {
+      expect(screen.getByTestId(id)).not.toHaveTextContent(/I want to/);
+    }
+  });
 });
