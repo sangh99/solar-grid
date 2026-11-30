@@ -169,7 +169,8 @@ export default function AdminDashboardPage() {
                   <div aria-label="Map legend" className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border pt-3 text-xs font-medium">
                     {[["chart-1", "Submitted"], ["success", "Approved"], ["accent", "With conditions"], ["error", "Rejected"]].map(([token, label]) => (
                       <span key={label} className="inline-flex items-center gap-1.5">
-                        <span className={`h-2.5 w-2.5 rounded-full bg-${token}`} /> {label}
+                        <span className="h-2.5 w-2.5 rounded-full"
+                          style={{ backgroundColor: cssColor(token) }} /> {label}
                       </span>
                     ))}
                     <span className="inline-flex items-center gap-1.5">
