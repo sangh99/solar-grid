@@ -286,7 +286,9 @@ def download_document(application_id: int, document_id: int,
         raise HTTPException(status_code=404, detail={
             "error": {"code": "NOT_FOUND", "status": 404, "message": "Document not found.",
                       "detail": None, "fields": {}}})
-    return Response(content=doc.content or "%PDF-1.4 demo", media_type="application/pdf",
+    # content is stored latin-1 decoded; re-encode so PDF byte offsets stay valid
+    return Response(content=(doc.content or "%PDF-1.4 demo").encode("latin-1", "replace"),
+                    media_type="application/pdf",
                     headers={"Content-Disposition": f'attachment; filename="{doc.filename}"'})
 
 

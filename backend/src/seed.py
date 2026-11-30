@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from .auth.security import hash_password
 from .config import utcnow
 from .db import Base, SessionLocal, engine
+from .doc_mocks import german_document
 from .models import Application, Document, RuleSetMeta, RuleSetting, User
 from .services import record_run, verdict_for
 from .shared import (
@@ -234,9 +235,11 @@ def _seed(db: Session) -> None:
         for label, filename, size in _documents(country):
             if ref == "SG-2026-1024" and label == "Operator notification (DE-02)":
                 continue  # the hero rejection is documentary
+            mock = german_document(app, label) if country == "DE" else None
             db.add(Document(application=app, label=label, filename=filename,
                             size_kb=size, content_type="application/pdf",
-                            content="%PDF-1.4 demo placeholder",
+                            content=mock.decode("latin-1") if mock
+                            else "%PDF-1.4 demo placeholder",
                             uploaded_at=submitted))
 
     db.flush()
