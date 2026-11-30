@@ -185,6 +185,27 @@ def test_list_filters_by_status_and_search(client, fresh):
     assert found["total"] == 1 and found["items"][0]["reference"] == "SG-2026-1042"
 
 
+def test_queue_filters_markers_but_keeps_counts_global(client, fresh):
+    token = login(client, "admin")
+    submitted = client.get("/api/admin/queue?status=SUBMITTED", headers=auth(token)).json()
+    assert len(submitted["markers"]) == 18
+    assert all(m["status"] == "SUBMITTED" for m in submitted["markers"])
+    assert submitted["counts"]["ALL"] == 42 and submitted["counts"]["SUBMITTED"] == 18
+    assert submitted["total"] == 18
+
+    everything = client.get("/api/admin/queue?status=ALL", headers=auth(token)).json()
+    assert len(everything["markers"]) == 42
+
+    overdue = client.get("/api/admin/queue?overdue=true", headers=auth(token)).json()
+    assert len(overdue["markers"]) == 6
+    assert len(overdue["overdue"]) == 6
+
+    searched = client.get("/api/admin/queue?q=SG-2026-1042", headers=auth(token)).json()
+    assert [m["reference"] for m in searched["markers"]] == ["SG-2026-1042"]
+
+    empty = client.get("/api/admin/queue?q=zzzz-no-match", headers=auth(token)).json()
+    assert empty["markers"] == [] and empty["counts"]["ALL"] == 42
+
 def test_overdue_filter_exposes_sla_breaches(client, fresh):
     token = login(client, "admin")
     data = client.get("/api/admin/applications?overdue=true", headers=auth(token)).json()
