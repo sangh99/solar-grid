@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowLeft, CircleCheck, CircleX, Download, LayoutList, Plus, ShieldCheck } from "lucide-react";
+import { CircleCheck, CircleX, Download, LayoutList, Plus, ShieldCheck } from "lucide-react";
 import { api } from "../api/client";
 import { AsyncView, useAsync } from "../kit/async";
 import { formatCapacity, formatDate } from "../kit/format";
-import { ApplicantShell } from "../kit/shell";
+import { ApplicantShell, BackLink, Breadcrumb } from "../kit/shell";
 import { StatusBadge } from "../kit/ui";
 import { DormantButton, DormantLink, DormantState } from "../kit/dormant";
 
@@ -24,11 +24,14 @@ export default function ApplicantDetailPage() {
 
   return (
     <ApplicantShell spineRight="RULE-SOURCED · not legally verified">
-      <div className="mb-4 flex items-center gap-2 text-sm">
-        <Link to="/applicant-applications" data-testid="applicant-application-detail.link.back-to-my-applications"
-          className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 font-medium text-muted-foreground hover:bg-surface">
-          <ArrowLeft className="h-4 w-4" /> Back to My applications
-        </Link>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <Breadcrumb crumbs={[
+          { label: "My applications", to: "/applicant-applications", testId: "applicant-application-detail.link.my-applications-crumb" },
+          { label: state.data ? `Application ${state.data.reference}` : "Application" },
+        ]} />
+        <BackLink to="/applicant-applications" testId="applicant-application-detail.link.back-to-my-applications">
+          Back to My applications
+        </BackLink>
       </div>
       {!id ? (
         <div className="rounded-xl border border-border bg-surface p-8 text-center text-sm text-muted-foreground">
