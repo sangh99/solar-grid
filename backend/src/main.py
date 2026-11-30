@@ -40,6 +40,7 @@ from .config import (
 from .db import Base, SessionLocal, engine, get_db
 from .models import Application, Document, RuleSetMeta, RuleSetting, User
 from .services import (
+    CoordinateError,
     admin_detail,
     applicant_summary,
     create_application,
@@ -213,7 +214,15 @@ def submit_application(body: ApplicationIn,
     payload = body.model_dump()
     payload["documents"] = [d.model_dump() for d in body.documents]
     payload["grid_operator"] = body.grid_operator or GRID_OPERATORS[body.country]
-    created = create_application(db, user, payload)
+    try:
+        created = create_application(db, user, payload)
+    except CoordinateError as exc:
+        raise HTTPException(status_code=422, detail={
+            "error": {"code": "VALIDATION", "status": 422,
+                      "message": "Some fields need attention.",
+                      "detail": "The address could not be located.",
+                      "fields": {"city": f"We could not locate \"{exc.city}\". "
+                                         "Enter the city the rooftop is in."}}})
     return admin_detail(created)
 
 

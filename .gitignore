@@ -67,3 +67,6 @@ devenv.local.nix
 .claude/
 opencode.json
 CLAUDE.md
+
+# Geocoding cache (EXT-2, regenerated on demand)
+geocode-cache.json

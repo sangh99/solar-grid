@@ -16,6 +16,10 @@ OSM_TILE_URL = os.environ.get("OSM_TILE_URL", "https://tile.openstreetmap.org/{z
 SPA_DIR = os.environ.get("SPA_DIR", os.path.join(os.path.dirname(__file__), "..", "static"))
 NOMINATIM_URL = os.environ.get("NOMINATIM_URL", "https://nominatim.openstreetmap.org/search")
 LLM_PROVIDER_URL = os.environ.get("LLM_PROVIDER_URL", "")
+# Geocoding (EXT-2): short timeout so an unreachable Nominatim cannot stall a submission.
+GEOCODE_TIMEOUT = float(os.environ.get("GEOCODE_TIMEOUT", "3"))
+GEOCODE_CACHE_PATH = os.environ.get(
+    "GEOCODE_CACHE_PATH", os.path.join(os.path.dirname(__file__), "..", "geocode-cache.json"))
 
 
 class Clock:

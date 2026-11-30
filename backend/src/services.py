@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import json
+import math
+import os
 from datetime import timedelta
 from typing import Any
 
@@ -14,12 +17,91 @@ from .shared import (
     DEFAULT_THRESHOLDS,
     REJECTED,
     SUBMITTED,
+    city_centroid,
     evaluate,
     is_clean,
     required_documents,
 )
 
 ENGINE_VERSION = "engine v2.4"
+
+
+class CoordinateError(ValueError):
+    """The address could not be placed and the city is not in the centroid table."""
+
+    def __init__(self, city: str):
+        super().__init__(city)
+        self.city = city
+
+
+# --- geocoding (EXT-2) ----------------------------------------------------
+def _normalised_address(address: str, postcode: str, city: str, country: str) -> str:
+    return ", ".join(part.strip() for part in (address, postcode, city, country) if part.strip())
+
+
+def _shared_config() -> tuple[str, float, str]:
+    """Read at call time so tests and env changes can retarget the geocoder."""
+    from . import config
+    return config.NOMINATIM_URL, config.GEOCODE_TIMEOUT, config.GEOCODE_CACHE_PATH
+
+
+def _nominatim_lookup(query: str) -> tuple[float, float] | None:
+    """One Nominatim search; any failure (offline, timeout, junk) means 'no answer'."""
+    import httpx
+    url, timeout, _ = _shared_config()
+    try:
+        response = httpx.get(url, params={"q": query, "format": "json", "limit": 1},
+                             headers={"User-Agent": "SolarGridEU-demo/1.0"},
+                             timeout=timeout)
+        response.raise_for_status()
+        hit = response.json()[0]
+        lat, lng = float(hit["lat"]), float(hit["lon"])
+    # offline-safe: offline/timeout/junk answers are all 'no answer', never a user-visible error.
+    except (httpx.HTTPError, httpx.InvalidURL, ValueError, KeyError, IndexError, TypeError):
+        return None
+    if not (math.isfinite(lat) and math.isfinite(lng)) or (lat == 0.0 and lng == 0.0):
+        return None
+    return lat, lng
+
+
+def _cache_read(path: str) -> dict[str, list[float]]:
+    try:
+        with open(path, encoding="utf-8") as handle:
+            data = json.load(handle)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _cache_write(path: str, key: str, lat: float, lng: float) -> None:
+    data = _cache_read(path)
+    data[key] = [lat, lng]
+    try:
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump(data, handle, ensure_ascii=False, indent=0, sort_keys=True)
+    except OSError:
+        pass  # a read-only cache only costs an extra lookup
+
+
+def geocode(address: str, postcode: str, city: str, country: str) -> tuple[float, float] | None:
+    """Nominatim (cached per normalised address), else the city centroid.
+
+    Returns None only when the city is unknown and geocoding failed — the caller
+    rejects that submission instead of storing a placeholder point.
+    """
+    query = _normalised_address(address, postcode, city, country)
+    key = " ".join(query.casefold().split())
+    _, _, cache_path = _shared_config()
+    cached = _cache_read(cache_path).get(key)
+    if cached:
+        return float(cached[0]), float(cached[1])
+    found = _nominatim_lookup(query)
+    if found is not None:
+        _cache_write(cache_path, key, *found)
+        return found
+    centroid = city_centroid(city)
+    return (centroid[0], centroid[1]) if centroid else None
 
 
 # --- rule settings --------------------------------------------------------
@@ -189,7 +271,20 @@ def next_reference(db: Session) -> str:
     return f"SG-{year}-{1000 + count + 1}"
 
 
+def coordinates_for(payload: dict[str, Any]) -> tuple[float, float]:
+    """Resolve the coordinate server-side; client-supplied lat/lng are ignored.
+
+    Raises CoordinateError when neither geocoding nor the city table can place it.
+    """
+    found = geocode(payload["address"], payload["postcode"], payload["city"],
+                    payload["country"])
+    if found is None:
+        raise CoordinateError(payload["city"])
+    return found
+
+
 def create_application(db: Session, user: User, payload: dict[str, Any]) -> Application:
+    lat, lng = coordinates_for(payload)
     app = Application(
         reference=next_reference(db),
         applicant=user,
@@ -200,8 +295,8 @@ def create_application(db: Session, user: User, payload: dict[str, Any]) -> Appl
         address=payload["address"],
         postcode=payload["postcode"],
         city=payload["city"],
-        lat=payload.get("lat") or 0.0,
-        lng=payload.get("lng") or 0.0,
+        lat=lat,
+        lng=lng,
         installation_type=payload.get("installation_type") or "Rooftop · residential",
         peak_capacity_kwp=payload["peak_capacity_kwp"],
         inverter_capacity_kva=payload["inverter_capacity_kva"],

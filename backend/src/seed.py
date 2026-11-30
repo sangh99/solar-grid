@@ -4,6 +4,7 @@ SLA-overdue files). Run `python -m src.seed` to reset the dataset."""
 
 from __future__ import annotations
 
+import hashlib
 from datetime import timedelta
 
 from sqlalchemy.orm import Session
@@ -16,21 +17,11 @@ from .services import record_run, verdict_for
 from .shared import (
     APPROVED,
     APPROVED_WITH_CONDITIONS,
+    CITIES,
     REJECTED,
     SUBMITTED,
     required_documents,
 )
-
-CITIES = {
-    "Berlin": (52.5200, 13.4050, "DE"), "Freising": (48.4028, 11.7489, "DE"),
-    "Munich": (48.1351, 11.5820, "DE"), "Augsburg": (48.3705, 10.8978, "DE"),
-    "Leipzig": (51.3397, 12.3731, "DE"), "Lyon": (45.7640, 4.8357, "FR"),
-    "Nantes": (47.2184, -1.5536, "FR"), "Paris": (48.8566, 2.3522, "FR"),
-    "Bordeaux": (44.8378, -0.5792, "FR"), "Sevilla": (37.3891, -5.9845, "ES"),
-    "Madrid": (40.4168, -3.7038, "ES"), "Valencia": (39.4699, -0.3763, "ES"),
-    "Utrecht": (52.0907, 5.1214, "NL"), "Amsterdam": (52.3676, 4.9041, "NL"),
-    "Rotterdam": (51.9244, 4.4777, "NL"),
-}
 
 USERS = [
     ("anna.schmidt", "Anna Schmidt", "anna.schmidt@example.eu", "applicant"),
@@ -160,6 +151,17 @@ FILLERS = [
 ]
 
 
+def address_coordinate(city: str, address: str) -> tuple[float, float, str]:
+    """City centroid plus a deterministic per-address offset (~1-4 km), so two
+    dossiers in one city are separate markers. No network, no randomness."""
+    lat0, lng0, country = CITIES[city]
+    digest = hashlib.sha256(f"{city}|{address}".encode()).digest()
+    # Two independent 16-bit values mapped to +-0.012 deg (~1.3 km) / +-0.020 deg lng.
+    dlat = (int.from_bytes(digest[0:2], "big") / 65535 - 0.5) * 0.024
+    dlng = (int.from_bytes(digest[2:4], "big") / 65535 - 0.5) * 0.040
+    return round(lat0 + dlat, 4), round(lng0 + dlng, 4), country
+
+
 def _documents(country: str) -> list[tuple[str, str, int]]:
     names = {
         "Proof of ownership": "Grundbuchauszug.pdf",
@@ -206,7 +208,7 @@ def _seed(db: Session) -> None:
         entries.append((ref, who, city, street, status, days, fields, decision))
 
     for ref, who, city, street, status, days_ago, fields, decision in entries:
-        lat, lng, country = CITIES[city]
+        lat, lng, country = address_coordinate(city, street)
         user = users[who]
         submitted = utcnow() - timedelta(days=days_ago)
         app = Application(

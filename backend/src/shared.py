@@ -108,6 +108,28 @@ DOCUMENTS = {
 
 COUNTRY_NAMES = {"DE": "Germany", "FR": "France", "ES": "Spain", "NL": "Netherlands"}
 
+# --- City centroids -------------------------------------------------------
+# Single source of truth for the deterministic geocoding fallback (seed + submissions).
+CITIES: dict[str, tuple[float, float, str]] = {
+    "Berlin": (52.5200, 13.4050, "DE"), "Freising": (48.4028, 11.7489, "DE"),
+    "Munich": (48.1351, 11.5820, "DE"), "Augsburg": (48.3705, 10.8978, "DE"),
+    "Leipzig": (51.3397, 12.3731, "DE"), "Lyon": (45.7640, 4.8357, "FR"),
+    "Nantes": (47.2184, -1.5536, "FR"), "Paris": (48.8566, 2.3522, "FR"),
+    "Bordeaux": (44.8378, -0.5792, "FR"), "Sevilla": (37.3891, -5.9845, "ES"),
+    "Madrid": (40.4168, -3.7038, "ES"), "Valencia": (39.4699, -0.3763, "ES"),
+    "Utrecht": (52.0907, 5.1214, "NL"), "Amsterdam": (52.3676, 4.9041, "NL"),
+    "Rotterdam": (51.9244, 4.4777, "NL"),
+}
+
+
+def city_centroid(city: str) -> tuple[float, float, str] | None:
+    """Case-insensitive city lookup; None when the city is not in the table."""
+    wanted = city.strip().casefold()
+    for name, value in CITIES.items():
+        if name.casefold() == wanted:
+            return value
+    return None
+
 GRID_OPERATORS = {
     "DE": "Stromnetz Berlin",
     "FR": "Enedis ARA",

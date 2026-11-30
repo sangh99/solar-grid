@@ -425,6 +425,15 @@ function exportCsv(rows: AdminRow[]) {
   URL.revokeObjectURL(url);
 }
 
+const DEFAULT_CENTER: L.LatLngTuple = [50.2, 6.2];
+const DEFAULT_ZOOM = 5;
+
+/** Coordinates fit for the viewport: no NaN/Infinity and never the (0,0) origin. */
+export function mappableMarkers(markers: Marker[]): Marker[] {
+  return markers.filter((m) =>
+    Number.isFinite(m.lat) && Number.isFinite(m.lng) && !(m.lat === 0 && m.lng === 0));
+}
+
 function MapCanvas({ markers, onOpen }: { markers: Marker[]; onOpen: (id: number) => void }) {
   const ref = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -432,7 +441,8 @@ function MapCanvas({ markers, onOpen }: { markers: Marker[]; onOpen: (id: number
 
   useEffect(() => {
     if (!ref.current || mapRef.current) return;
-    const map = L.map(ref.current, { scrollWheelZoom: false }).setView([50.2, 6.2], 5);
+    const map = L.map(ref.current, { scrollWheelZoom: false })
+      .setView(DEFAULT_CENTER, DEFAULT_ZOOM);
     mapRef.current = map;
     const layer = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       attribution: "© OpenStreetMap", maxZoom: 18,
@@ -472,9 +482,12 @@ function MapCanvas({ markers, onOpen }: { markers: Marker[]; onOpen: (id: number
         onOpen(Number((link as HTMLElement).getAttribute("data-open")));
       });
     });
-    if (markers.length) {
-      map.fitBounds(L.latLngBounds(markers.map((m) => [m.lat, m.lng] as [number, number])),
+    const usable = mappableMarkers(markers);
+    if (usable.length) {
+      map.fitBounds(L.latLngBounds(usable.map((m) => [m.lat, m.lng] as [number, number])),
         { padding: [24, 24] });
+    } else {
+      map.setView(DEFAULT_CENTER, DEFAULT_ZOOM);
     }
     return () => { map.removeLayer(group); };
   }, [markers, onOpen]);
