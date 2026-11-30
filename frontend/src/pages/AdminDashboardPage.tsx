@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import L from "../lib/leaflet-cluster";
+import L, { clusteringBound, markerClusterGroup } from "../lib/leaflet-cluster";
 import "leaflet/dist/leaflet.css";
 import "leaflet.markercluster/dist/MarkerCluster.css";
 import "leaflet.markercluster/dist/MarkerCluster.Default.css";
@@ -546,18 +546,17 @@ function MapCanvas({ markers, onOpen }: { markers: Marker[]; onOpen: (id: number
 
 let clusterWarningLogged = false;
 
-/** Clustered layer when the plugin registered, plain layer group otherwise. */
-function markerLayerGroup(): L.LayerGroup {
-  const factory = (L as unknown as { markerClusterGroup?: (o?: object) => L.LayerGroup })
-    .markerClusterGroup;
-  if (typeof factory === "function") {
-    return factory.call(L, { showCoverageOnHover: false, maxClusterRadius: 40 });
-  }
-  if (!clusterWarningLogged) {
+/**
+ * Clustered layer when the plugin registered on this Leaflet, plain layer group otherwise.
+ * `markerClusterGroup()` itself falls back, so this only warns — never throws, never blanks.
+ */
+export function markerLayerGroup(instance: typeof L = L): L.LayerGroup {
+  const options = { showCoverageOnHover: false, maxClusterRadius: 40 };
+  if (!clusteringBound(instance) && !clusterWarningLogged) {
     clusterWarningLogged = true;
     console.warn("Marker clustering is unavailable — rendering unclustered pins.");
   }
-  return L.layerGroup();
+  return markerClusterGroup(options, instance);
 }
 
 function cssColor(token: string): string {

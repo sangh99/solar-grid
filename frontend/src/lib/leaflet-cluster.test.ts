@@ -1,47 +1,66 @@
 import { describe, expect, it, vi } from "vitest";
-import L, {
-  assertClusteringBound, bindClustering, clusteringBound,
+import leaflet from "leaflet";
+import L, { pinGlobalLeaflet } from "./leaflet";
+import {
+  assertClusteringBound, clusterConstructor, clusteringBound, markerClusterGroup,
 } from "./leaflet-cluster";
 
 /**
- * These tests use the real `leaflet` and `leaflet.markercluster` packages — no mocked plugin.
- * They exist because the UMD plugin's factory used to resolve the bare global `L` at call time:
- * any later script that reassigns `globalThis.L` broke it with
- * `TypeError: L.MarkerClusterGroup is not a constructor`, which is the production incident
- * this module guards against.
+ * Real `leaflet` + `leaflet.markercluster` — no mocked plugin, no mocked SDK. The production
+ * incident was a UMD interop split (`TypeError: L.MarkerClusterGroup is not a constructor` when
+ * the plugin's global-reading factory resolved a different Leaflet), so these tests fail if the
+ * plugin is not attached to the exported `L`, or if its constructor is not the exported one.
  */
-describe("leaflet-cluster", () => {
-  it("keeps the plugin bound to the exported L after another script reassigns globalThis.L", () => {
-    const original = (globalThis as any).L;
-    const impostor = { name: "not-leaflet", decode: () => undefined };
-    try {
-      (globalThis as any).L = impostor;
-      // pre-fix, this factory read the clobbered global and threw "not a constructor"
-      const group = (L as any).markerClusterGroup({ showCoverageOnHover: false });
-      expect(group).toBeInstanceOf((L as any).FeatureGroup);
-    } finally {
-      (globalThis as any).L = original;
-    }
-  });
+const clusterCtor = () => (L as unknown as { MarkerClusterGroup?: new () => unknown }).MarkerClusterGroup;
 
-  it("binds the genuine plugin constructor, not a foreign copy", () => {
-    assertClusteringBound();
+describe("leaflet-cluster registration", () => {
+  it("attaches the plugin to the exported Leaflet and clusters through it", () => {
     expect(clusteringBound()).toBe(true);
-    expect((L as any).MarkerClusterGroup.prototype).toBeInstanceOf((L as any).FeatureGroup);
+    assertClusteringBound();
+    expect(clusterConstructor()).toBe(clusterCtor());
+    const group = markerClusterGroup({ maxClusterRadius: 40 });
+    // a plain L.layerGroup() fallback would not be a MarkerClusterGroup
+    expect(group).toBeInstanceOf(clusterCtor() as never);
+    expect(group).toBeInstanceOf(L.FeatureGroup);
   });
 
-  it("refuses to bind when the plugin registered against a different Leaflet", () => {
-    const foreign = { FeatureGroup: class ForeignFeatureGroup {} } as unknown as typeof L;
-    expect(bindClustering(foreign as any)).toBe(false);
-    expect(clusteringBound(foreign as any)).toBe(false);
-    expect(() => assertClusteringBound(foreign as any)).toThrow(/not bound/);
+  it("pins globalThis.L to the instance the plugin closes over, so nothing can swap it", () => {
+    expect(pinGlobalLeaflet()).toBe(true);
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, "L");
+    expect(descriptor?.value).toBe(L);
+    expect(descriptor?.writable).toBe(false);
+    expect(descriptor?.configurable).toBe(false);
+
+    // the clobber that caused the incident cannot land: strict code throws, sloppy code no-ops,
+    // and either way the plugin keeps resolving the instance it was patched onto
+    expect(() => { (globalThis as unknown as { L: unknown }).L = { Marker: class NotLeaflet {} }; })
+      .toThrow(/read only|not extensible|Cannot assign/);
+    expect((globalThis as unknown as { L: unknown }).L).toBe(L);
+
+    // the plugin's own UMD factory still builds a cluster group against our L
+    const group = (L as unknown as { markerClusterGroup: (o?: object) => L.LayerGroup })
+      .markerClusterGroup({ showCoverageOnHover: false });
+    expect(group).toBeInstanceOf(clusterCtor() as never);
   });
 
-  it("reports the unattached case instead of throwing, so the page can fall back", () => {
-    const bare = { FeatureGroup: class BareFeatureGroup {} } as unknown as typeof L;
-    expect(clusteringBound(bare as any)).toBe(false);
-    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    expect(() => assertClusteringBound(bare as any)).toThrow();
-    error.mockRestore();
+  it("refuses a constructor registered against a different Leaflet and falls back", () => {
+    class ForeignFeatureGroup {}
+    const foreign = {
+      FeatureGroup: ForeignFeatureGroup,
+      layerGroup: vi.fn(() => ({ fallback: true })),
+    } as unknown as typeof L;
+
+    expect(clusterConstructor(foreign)).toBeNull();
+    expect(clusteringBound(foreign)).toBe(false);
+    expect(() => assertClusteringBound(foreign)).toThrow(/did not attach/);
+
+    // unattached: the page keeps rendering, on a plain layer group
+    const group = markerClusterGroup({}, foreign);
+    expect(foreign.layerGroup).toHaveBeenCalledTimes(1);
+    expect(group).toEqual({ fallback: true });
+  });
+
+  it("ships the same Leaflet instance the rest of the app imports", () => {
+    expect(L).toBe(leaflet);
   });
 });

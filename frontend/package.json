@@ -10,7 +10,8 @@
     "test": "vitest",
     "lint": "eslint src --ext .ts,.tsx",
     "typecheck": "tsc --noEmit",
-    "compare-design": "node scripts/compare-design.mjs"
+    "compare-design": "node scripts/compare-design.mjs",
+    "check:leaflet-interop": "node scripts/check-leaflet-interop.mjs"
   },
   "dependencies": {
     "leaflet": "^1.9.4",
