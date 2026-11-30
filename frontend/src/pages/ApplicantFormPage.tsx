@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { AlertCircle, CircleCheck, CircleX, Loader2, Send, FolderUp, ArrowLeft } from "lucide-react";
+import { AlertCircle, CircleCheck, CircleX, Loader2, Send, FolderUp } from "lucide-react";
 import { api, ApiError } from "../api/client";
 import type { CountryMeta, Meta } from "../api/types";
 import { useAuth } from "../kit/auth";
-import { ApplicantShell } from "../kit/shell";
+import { ApplicantShell, BackLink, Breadcrumb } from "../kit/shell";
 import { useAsync } from "../kit/async";
 import { DormantButton, DormantInput, DormantLink, DormantState } from "../kit/dormant";
 
@@ -122,11 +122,14 @@ export default function ApplicantFormPage() {
 
   return (
     <ApplicantShell spineRight={`REF SG-NEW · SLA 14 DAYS · ${meta?.today ?? ""}`}>
-      <div className="mb-4 flex items-center gap-2 text-sm">
-        <Link to="/applicant-applications" data-testid="applicant-application-form.link.back-to-my-applications"
-          className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 font-medium text-muted-foreground hover:bg-surface">
-          <ArrowLeft className="h-4 w-4" />Back to my applications
-        </Link>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <Breadcrumb crumbs={[
+          { label: "My applications", to: "/applicant-applications", testId: "applicant-application-form.link.my-applications-crumb" },
+          { label: "New application" },
+        ]} />
+        <BackLink to="/applicant-applications" testId="applicant-application-form.link.back-to-my-applications">
+          Back to my applications
+        </BackLink>
       </div>
 
       <div className="mb-4">

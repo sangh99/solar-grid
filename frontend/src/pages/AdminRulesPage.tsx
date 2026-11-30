@@ -5,7 +5,7 @@ import { api, ApiError } from "../api/client";
 import type { Rule, Simulation } from "../api/types";
 import { AsyncView, useAsync } from "../kit/async";
 import { formatNumber } from "../kit/format";
-import { AdminShell } from "../kit/shell";
+import { AdminShell, BackLink, Breadcrumb } from "../kit/shell";
 import { SeverityBadge, StatusBadge } from "../kit/ui";
 import { DormantButton, DormantLink, DormantState } from "../kit/dormant";
 
@@ -15,11 +15,15 @@ export default function AdminRulesPage() {
   return (
     <AdminShell navActive="rules" subtitle="Regulation review workspace">
       <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6">
-        <nav aria-label="Breadcrumb" className="text-sm text-muted-foreground">
-          <Link to="/admin-dashboard" data-testid="admin-rules-settings.link.review-dashboard-3"
-            className="rounded underline hover:text-foreground">Review dashboard</Link>
-          <span aria-hidden="true"> / </span><span className="text-foreground">Rules settings</span>
-        </nav>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Breadcrumb crumbs={[
+            { label: "Review queue", to: "/admin-dashboard", testId: "admin-rules-settings.link.review-dashboard-3" },
+            { label: "Rules settings" },
+          ]} />
+          <BackLink to="/admin-dashboard" testId="admin-rules-settings.link.back-to-review-queue">
+            Back to review queue
+          </BackLink>
+        </div>
         <AsyncView state={state} loading={<div className="mt-4 skeleton h-72 rounded-xl" />}>
           {(data) => <Editor initial={data.rules} meta={data.meta} disclaimer={data.disclaimer} />}
         </AsyncView>

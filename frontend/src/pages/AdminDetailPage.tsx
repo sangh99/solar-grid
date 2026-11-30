@@ -8,7 +8,7 @@ import { api, ApiError, tokenStore } from "../api/client";
 import type { ApplicationSummary, RuleResult } from "../api/types";
 import { AsyncView, useAsync } from "../kit/async";
 import { formatCapacity, formatDate, formatArea } from "../kit/format";
-import { AdminShell } from "../kit/shell";
+import { AdminShell, BackLink, Breadcrumb } from "../kit/shell";
 import { SeverityBadge, SlaBadge } from "../kit/ui";
 import { DormantButton, DormantLink, DormantState } from "../kit/dormant";
 
@@ -30,10 +30,15 @@ export default function AdminDetailPage() {
   return (
     <AdminShell navActive="detail">
       <div className="mx-auto w-full max-w-6xl px-4 py-4 sm:px-6">
-        <Link to="/admin-dashboard" data-testid="admin-application-detail.link.back-to-review-queue"
-          className="inline-flex items-center gap-1.5 rounded text-sm font-medium text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="h-4 w-4" />Back to review queue
-        </Link>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <Breadcrumb crumbs={[
+            { label: "Review queue", to: "/admin-dashboard", testId: "admin-application-detail.link.review-queue-crumb" },
+            { label: state.data ? `Application ${state.data.reference}` : "Application" },
+          ]} />
+          <BackLink to="/admin-dashboard" testId="admin-application-detail.link.back-to-review-queue">
+            Back to review queue
+          </BackLink>
+        </div>
         {!id ? (
           <div className="mt-4"><div className="skeleton h-40 rounded-xl" /></div>
         ) : (
