@@ -122,8 +122,23 @@ describe("AdminDashboardPage status filter chips", () => {
     expect(screen.getByTestId("admin-dashboard.button.map")).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(screen.getByTestId("admin-dashboard.button.submitted-1"));
     await waitFor(() => expect((api.queue as ReturnType<typeof vi.fn>).mock.calls.at(-1)?.[0])
-      .toEqual({ status: "SUBMITTED", overdue: false }));    expect(screen.getByTestId("admin-dashboard.button.map")).toHaveAttribute("aria-pressed", "true");
+      .toEqual({ status: "SUBMITTED", overdue: false }));
+    expect(screen.getByTestId("admin-dashboard.button.map")).toHaveAttribute("aria-pressed", "true");
     expect(api.adminList).not.toHaveBeenCalled();
+  });
+
+  it("keeps the map on screen with a readable notice when nothing matches", async () => {
+    const queue = api.queue as ReturnType<typeof vi.fn>;
+    const full = await queue();
+    queue.mockImplementation(async (params?: { status?: string }) => (
+      params?.status === "REJECTED" ? { ...full, total: 0, markers: [], overdue: [] } : full));
+    await renderDashboard();
+    fireEvent.click(screen.getByTestId("admin-dashboard.button.rejected-0"));
+    await waitFor(() => expect(screen.getByTestId("admin-dashboard.status.no-dossier-matches"))
+      .toHaveTextContent("No dossier matches this filter"));
+    // the map canvas stays mounted — no blank box, no unmount/refit churn
+    expect(screen.getByLabelText("Clustered map of applications")).toBeInTheDocument();
+    expect(screen.getByText(/Grid map — 0 dossiers/)).toBeInTheDocument();
   });
 });
 

@@ -183,21 +183,27 @@ export default function AdminDashboardPage() {
                     </div>
                   ) : queue.loading ? (
                     <div className="skeleton h-72 rounded-xl" aria-label="Loading map" />
-                  ) : markers.length === 0 ? (
-                    <div role="status" data-testid="admin-dashboard.status.no-dossier-matches"
-                      className="rounded-xl border border-dashed border-border bg-surface-alt px-4 py-16 text-center">
-                      <p className="font-semibold">No dossier matches this filter</p>
-                      <p className="mt-1 text-sm text-muted-foreground">
-                        Pick another status or go back to All to see every dossier again.
-                      </p>
-                    </div>
                   ) : (
-                    <ErrorBoundary
-                      fallback={(error) => (
-                        <MapErrorCard message={error.message} onWorkFromList={() => setView("list")} />
-                      )}>
-                      <MapCanvas markers={markers} onOpen={(id) => navigate(`/admin-application-detail?id=${id}`)} />
-                    </ErrorBoundary>
+                    <div className="relative">
+                      <ErrorBoundary
+                        fallback={(error) => (
+                          <MapErrorCard message={error.message} onWorkFromList={() => setView("list")} />
+                        )}>
+                        <MapCanvas markers={markers} onOpen={(id) => navigate(`/admin-application-detail?id=${id}`)} />
+                      </ErrorBoundary>
+                      {/* empty filter keeps the (pin-less) map; the notice makes it readable */}
+                      {markers.length === 0 && (
+                        <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-4">
+                          <div role="status" data-testid="admin-dashboard.status.no-dossier-matches"
+                            className="max-w-sm rounded-xl border border-border bg-surface/95 px-5 py-4 text-center shadow-sm">
+                            <p className="font-semibold">No dossier matches this filter</p>
+                            <p className="mt-1 text-sm text-muted-foreground">
+                              Pick another status or go back to All to see every dossier again.
+                            </p>
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   )}
                   <div aria-label="Map legend" className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border pt-3 text-xs font-medium">
                     {[["chart-1", "Submitted"], ["success", "Approved"], ["accent", "With conditions"], ["error", "Rejected"]].map(([token, label]) => (

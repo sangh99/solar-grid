@@ -742,7 +742,8 @@ Status pills and the `{n} overdue` pill filter in place while the Map view is ac
 markers, the "Grid map — N dossiers" counter and the Overdue card follow the selection, the view
 stays Map and no `/api/admin/applications` list request fires. Apply, "Oldest SLA first", the
 full-list link, the triage shortcut and "Back to map" stay list/map switches. A filter matching
-nothing shows `…status.no-dossier-matches` ("No dossier matches this filter").
+nothing keeps the map canvas mounted with no pins and overlays `…status.no-dossier-matches`
+("No dossier matches this filter").
 
 ### E2E-QUEUE-01 — Per-state counts in the header and the filter pills
 | Field | Content |
