@@ -1,0 +1,26 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      DATABASE_URL: sqlite:////data/solargrid.db
+      SESSION_SECRET: ${SESSION_SECRET:-solargrid-demo-secret-not-for-production}
+    volumes:
+      - api-data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    ports: ["8000:8000"]
+
+  web:
+    build: ./frontend
+    ports: ["4173:4173"]
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  api-data:
