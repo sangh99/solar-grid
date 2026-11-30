@@ -1,0 +1,73 @@
+@import url('https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+
+:root {
+  --primary: 12 59 57;            /* deep petrol — shell, primary CTA */
+  --primary-foreground: 255 255 255;
+  --secondary: 226 237 234;       /* petrol-tinted panel */
+  --secondary-foreground: 16 42 40;
+  --accent: 232 137 12;           /* solar amber — ONE supporting element per screen */
+  --accent-foreground: 28 19 3;
+  --surface: 255 255 255;
+  --surface-alt: 243 247 245;
+  --foreground: 16 42 40;
+  --muted: 233 240 238;
+  --muted-foreground: 74 101 96;
+  --border: 217 227 224;
+  --success: 23 122 73;
+  --success-foreground: 255 255 255;
+  --warning: 154 98 7;
+  --warning-foreground: 255 255 255;
+  --error: 190 42 42;
+  --error-foreground: 255 255 255;
+  --info: 31 99 168;
+  --info-foreground: 255 255 255;
+  --chart-1: 31 99 168;           /* map marker: SUBMITTED */
+  --chart-2: 23 122 73;           /* map marker: APPROVED */
+  --chart-3: 232 137 12;          /* map marker: APPROVED_WITH_CONDITIONS */
+  --chart-4: 190 42 42;           /* map marker: REJECTED */
+  --chart-5: 12 59 57;            /* map cluster bubble */
+  --font-sans: 'Public Sans', system-ui, sans-serif;
+  --font-display: 'Sora', 'Public Sans', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --radius: 0.75rem;
+  --shadow-sm: 0 1px 2px 0 rgb(12 59 57 / 0.06);
+  --shadow-md: 0 4px 6px -1px rgb(12 59 57 / 0.10);
+  --shadow-lg: 0 10px 15px -3px rgb(12 59 57 / 0.12);
+  --shadow-xl: 0 20px 25px -5px rgb(12 59 57 / 0.14);
+  --space-0: 0rem;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+  --space-24: 6rem;
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+  --text-3xl: 1.875rem;
+  --text-4xl: 2.25rem;
+  --text-5xl: 3rem;
+  --motion-instant: 100ms;
+  --motion-fast: 150ms;
+  --motion-base: 250ms;
+  --motion-slow: 350ms;
+  --motion-deliberate: 500ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-emphasized: cubic-bezier(0.3, 0, 0, 1);
+  --ease-decelerate: cubic-bezier(0, 0, 0, 1);
+}
+
+.dark {
+  --surface: 15 26 25;
+  --surface-alt: 20 33 32;
+  --foreground: 232 240 238;
+  --muted: 30 45 43;
+  --muted-foreground: 154 175 170;
+  --border: 38 56 53;
+}

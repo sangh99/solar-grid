@@ -1,0 +1,21 @@
+@import "./theme.css";
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html, body { height: 100%; margin: 0; }
+body { caret-color: rgb(var(--primary)); }
+::selection { background: rgb(var(--accent) / 0.28); color: rgb(var(--foreground)); }
+:focus-visible { outline: none; }
+.tnum { font-variant-numeric: tabular-nums; }
+@keyframes dossier-rise {
+  from { transform: translateY(10px); opacity: 0.55; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.dossier-rise { animation: dossier-rise 500ms cubic-bezier(0.2, 0, 0, 1) both; }
+@media (prefers-reduced-motion: reduce) { .dossier-rise { animation: none; } }
+h1, h2 { text-wrap: balance; }
+.skeleton { background: rgb(var(--muted)); animation: pulse 2s cubic-bezier(0.4,0,0.6,1) infinite; }
+@keyframes pulse { 50% { opacity: .55; } }
+.leaflet-container { height: 100%; width: 100%; border-radius: var(--radius); z-index: 0; }
+.marker-pin { width: 18px; height: 18px; border-radius: 9999px; border: 2px solid #fff; box-shadow: 0 1px 3px rgb(12 59 57 / .35); }
