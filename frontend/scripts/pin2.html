@@ -1,0 +1,20 @@
+<!doctype html><html><body><pre id="out"></pre>
+<script type="module">
+  const real = { tag: "real" };
+  let mode = "";
+  try {
+    Object.defineProperty(globalThis, "L", { get: () => real, set: () => {}, configurable: false, enumerable: true });
+    mode = "pinned";
+  } catch (e) { mode = "err:" + e.message; }
+  window.__real = real;
+  window.__mode = mode;
+</script>
+<script>
+  // classic, sloppy: function declaration trying to overwrite the pinned global
+  try { function L(t){ return "impostor:" + t; } window.__decl = "ok"; } catch (e) { window.__decl = "throw:" + e.message; }
+  window.__after = String(window.L);
+</script>
+<script>"use strict";
+  try { function L(t){ return "strict-impostor:" + t; } window.__strictDecl = "ok"; } catch (e) { window.__strictDecl = "throw:" + e.message; }
+</script>
+</body></html>
