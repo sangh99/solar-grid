@@ -47,6 +47,7 @@ the demo needs no external service.
 ### Environment
 
 ```
+/tmp/venv/bin/pip install -r requirements-dev.txt   # backend/: ruff + pyright for the lint gate
 /tmp/venv/bin/python -m src.seed && /tmp/venv/bin/uvicorn src.main:app --port 8000   # backend/
 npm install && npm run dev                                                          # frontend/
 ```

@@ -70,3 +70,6 @@ CLAUDE.md
 
 # Geocoding cache (EXT-2, regenerated on demand)
 geocode-cache.json
+
+# Leaflet interop check artefacts
+frontend/.interop-build/

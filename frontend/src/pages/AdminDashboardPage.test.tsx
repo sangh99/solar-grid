@@ -1,10 +1,17 @@
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { describe, expect, it, vi, beforeAll, beforeEach } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { AuthProvider } from "../kit/auth";
 import { ErrorBoundary, MapErrorCard } from "../kit/error-boundary";
 import { api } from "../api/client";
+import L, { clusterConstructor, clusteringBound } from "../lib/leaflet-cluster";
+import { pinGlobalLeaflet } from "../lib/leaflet";
 
+/**
+ * The real `leaflet` and `leaflet.markercluster` packages run here; only the API client is
+ * stubbed. Mocking the plugin is exactly what let the production break
+ * (`TypeError: L.MarkerClusterGroup is not a constructor`) through the suite.
+ */
 const { marker, row } = vi.hoisted(() => ({
   marker: { id: 1, reference: "SG-2026-1001", lat: 52.5, lng: 13.4, city: "Berlin",
     country: "DE", status: "SUBMITTED", color: "chart-1", kwp: 9.8, applicant: "Anna Schmidt" },
@@ -32,36 +39,6 @@ vi.mock("../api/client", async () => {
   };
 });
 
-// Fake Leaflet SDK: only the calls the map panel makes. `markerClusterGroup` is added by
-// the tests, mirroring a bundle where the plugin did (or did not) register.
-const { fakeL, layerGroup, clusterGroup } = vi.hoisted(() => {
-  const layerGroup = vi.fn(() => ({ addLayer: vi.fn() }));
-  const clusterGroup = vi.fn(() => ({ addLayer: vi.fn() }));
-  const map: Record<string, unknown> = {};
-  map.setView = () => map;
-  map.addLayer = vi.fn();
-  map.removeLayer = vi.fn();
-  map.on = vi.fn();
-  map.off = vi.fn();
-  map.fitBounds = vi.fn();
-  map.remove = vi.fn();
-  const fakeL = {
-    map: () => map,
-    tileLayer: () => ({ on: () => undefined, addTo: () => undefined }),
-    divIcon: () => ({}),
-    marker: () => ({ bindPopup: () => undefined }),
-    layerGroup,
-    latLngBounds: () => ({}),
-  };
-  return { fakeL, layerGroup, clusterGroup };
-});
-
-vi.mock("leaflet", () => ({ default: fakeL }));
-vi.mock("leaflet.markercluster", () => ({}));
-
-const withPlugin = () => { (fakeL as Record<string, unknown>).markerClusterGroup = clusterGroup; };
-const withoutPlugin = () => { delete (fakeL as Record<string, unknown>).markerClusterGroup; };
-
 const renderDashboard = async () => {
   const AdminDashboardPage = (await import("./AdminDashboardPage")).default;
   render(
@@ -72,29 +49,64 @@ const renderDashboard = async () => {
   await screen.findByText(/Review queue: 1 applications/);
 };
 
+/** jsdom has no layout: give Leaflet's container a size once, for the whole file. */
+beforeAll(() => {
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(400);
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
+    width: 800, height: 400, top: 0, left: 0, bottom: 400, right: 800, x: 0, y: 0,
+    toJSON: () => ({}),
+  } as DOMRect);
+});
+
 beforeEach(() => {
   localStorage.setItem("solargrid.token", "test-token");
-  layerGroup.mockClear();
-  clusterGroup.mockClear();
-  withPlugin();
+  pinGlobalLeaflet();
 });
 
 describe("AdminDashboardPage map view", () => {
-  it("renders clustered pins through the plugin when it registered", async () => {
+  it("draws the map with clustered pins through the real plugin", async () => {
+    expect(clusteringBound()).toBe(true);
+    const addLayer = vi.spyOn(clusterConstructor()!.prototype as L.LayerGroup, "addLayer");
     await renderDashboard();
-    await vi.waitFor(() => expect(clusterGroup).toHaveBeenCalled());
+    await waitFor(() => expect(addLayer).toHaveBeenCalled());
     expect(screen.getByLabelText("Clustered map of applications")).toBeInTheDocument();
     expect(screen.getByText(/Grid map — 1 dossiers/)).toBeInTheDocument();
+    // the pin landed inside a MarkerClusterGroup, not a plain L.layerGroup
+    const [cluster] = addLayer.mock.instances as unknown as L.FeatureGroup[];
+    expect(cluster).toBeInstanceOf(clusterConstructor() as unknown as typeof L.FeatureGroup);
   });
 
-  it("falls back to an unclustered layer group and warns once when the plugin is absent", async () => {
-    withoutPlugin();
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  /**
+   * The production incident: another classic script reassigns `globalThis.L` after the bundle
+   * ran, the UMD plugin's factory then closes over a foreign object and the map throws
+   * `TypeError: L.MarkerClusterGroup is not a constructor`.
+   */
+  it("keeps clustering bound when another script reassigns globalThis.L", async () => {
+    const addLayer = vi.spyOn(clusterConstructor()!.prototype as L.LayerGroup, "addLayer");
+    try { (globalThis as unknown as { L: unknown }).L = { Marker: class NotLeaflet {} }; }
+    catch { /* pinned: strict code throws, sloppy code no-ops — either way nothing lands */ }
+
     await renderDashboard();
-    await vi.waitFor(() => expect(layerGroup).toHaveBeenCalled());
+    await waitFor(() => expect(addLayer).toHaveBeenCalled());
     expect(screen.queryByText(/The map could not be drawn/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Clustered map of applications")).toBeInTheDocument();
+  });
+
+  it("falls back to an unclustered layer group and warns once when the plugin is unbound", async () => {
+    // pre-fix this was the production crash: a plugin bound to a foreign Leaflet
+    const foreign = {
+      FeatureGroup: class ForeignFeatureGroup {},
+      layerGroup: vi.fn(() => ({ plain: true })),
+    } as unknown as typeof L;
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const { markerLayerGroup } = await import("./AdminDashboardPage");
+
+    expect(markerLayerGroup(foreign)).toEqual({ plain: true });
+    expect(markerLayerGroup(foreign)).toEqual({ plain: true });
+    expect(foreign.layerGroup).toHaveBeenCalledTimes(2);
     expect(warn).toHaveBeenCalledTimes(1);
-    warn.mockRestore();
+    expect(warn).toHaveBeenCalledWith("Marker clustering is unavailable — rendering unclustered pins.");
   });
 });
 
