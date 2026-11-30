@@ -418,21 +418,35 @@ def _admin_row(app: Application) -> dict[str, Any]:
 
 @app.get("/api/admin/queue")
 def admin_queue(admin: Annotated[User, Depends(require_admin)],
-                db: Annotated[Session, Depends(get_db)]):
-    rows = db.query(Application).all()
+                db: Annotated[Session, Depends(get_db)],
+                status: str | None = None,
+                q: str | None = None,
+                overdue: bool = False):
+    all_rows = db.query(Application).all()
+    # facet counts stay global, the marker set follows the filters
     counts = status_counts(db)
+    rows = all_rows
+    if status and status != "ALL":
+        rows = [r for r in rows if r.status == status]
+    if overdue:
+        rows = [r for r in rows if sla(r)["overdue"]]
+    if q:
+        needle = q.strip().lower()
+        rows = [r for r in rows if needle in (
+            f"{r.reference} {r.applicant.username} {r.city} {r.address} {r.country}").lower()]
     markers = [{"id": r.id, "reference": r.reference, "lat": r.lat, "lng": r.lng,
                 "city": r.city, "country": r.country, "status": r.status,
                 "color": marker_color(r), "kwp": r.peak_capacity_kwp,
                 "applicant": r.applicant.username} for r in rows]
-    overdue = sorted([r for r in rows if sla(r)["overdue"]], key=lambda r: r.submitted_at)
-    upcoming = sorted([r for r in rows if r.status == SUBMITTED],
+    overdue_rows = sorted([r for r in rows if sla(r)["overdue"]],
+                          key=lambda r: r.submitted_at)
+    upcoming = sorted([r for r in all_rows if r.status == SUBMITTED],
                       key=lambda r: r.submitted_at)
     return {
         "counts": counts,
         "total": len(rows),
         "markers": markers,
-        "overdue": [_admin_row(r) for r in overdue],
+        "overdue": [_admin_row(r) for r in overdue_rows],
         "next_in_queue": [_admin_row(r) for r in upcoming[:3]],
         "sla_days": DEFAULT_SLA_DAYS,
         "legend": [{"status": SUBMITTED, "color": "chart-1"},
