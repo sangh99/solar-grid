@@ -19,18 +19,21 @@ import { ErrorBoundary, MapErrorCard } from "../kit/error-boundary";
 
 type View = "map" | "list" | "offline";
 
-const STATUS_FILTERS: { key: string; label: string; icon: string; cls: string; testid: string }[] = [
-  { key: "ALL", label: "All", icon: "■", cls: "bg-primary text-primary-foreground", testid: "all" },
-  { key: "SUBMITTED", label: "Submitted", icon: "◷", cls: "text-chart-1", testid: "submitted" },
-  { key: "APPROVED", label: "Approved", icon: "✓", cls: "text-success", testid: "approved" },
-  { key: "APPROVED_WITH_CONDITIONS", label: "With conditions", icon: "≡", cls: "text-warning", testid: "with-conditions" },
-  { key: "REJECTED", label: "Rejected", icon: "✕", cls: "text-error", testid: "rejected" },
+const STATUS_FILTERS: { key: string; label: string; icon: string; dot: string; testid: string }[] = [
+  { key: "ALL", label: "All", icon: "■", dot: "", testid: "all" },
+  { key: "SUBMITTED", label: "Submitted", icon: "◷", dot: "bg-chart-1", testid: "submitted" },
+  { key: "APPROVED", label: "Approved", icon: "✓", dot: "bg-success", testid: "approved" },
+  { key: "APPROVED_WITH_CONDITIONS", label: "With conditions", icon: "≡", dot: "bg-chart-3", testid: "with-conditions" },
+  { key: "REJECTED", label: "Rejected", icon: "✕", dot: "bg-error", testid: "rejected" },
 ];
+
+/** Selected state owns bg-primary; unselected keeps a neutral surface + the status dot. */
+const CHIP_SELECTED = "border border-primary bg-primary text-primary-foreground";
+const CHIP_IDLE = "border border-border bg-surface text-foreground hover:bg-surface-alt";
 
 export default function AdminDashboardPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const queue = useAsync(() => api.queue(), []);
   // The error-boundary fallback links here with state { view: "list" }.
   const [view, setView] = useState<View>(
     () => (location.state as { view?: View } | null)?.view ?? "map");
@@ -42,6 +45,11 @@ export default function AdminDashboardPage() {
   const [overdueOnly, setOverdueOnly] = useState(false);
   const [list, setList] = useState<Paged<AdminRow> | null>(null);
   const [listBusy, setListBusy] = useState(false);
+
+  // Same status/overdue filters drive the markers, so the map and the list always agree.
+  // Search stays a list affordance: typing it does not refetch the map.
+  const queue = useAsync(
+    () => api.queue({ status, overdue: overdueOnly }), [status, overdueOnly]);
 
   useEffect(() => {
     if (view !== "list") return;
@@ -56,12 +64,14 @@ export default function AdminDashboardPage() {
   const total = counts.ALL ?? 0;
   const overdue = counts.OVERDUE ?? 0;
 
+  // Filtering stays in place on the map: it narrows the markers, not the view.
   const applyFilter = (key: string) => {
     setStatus(key);
     setOverdueOnly(key === "OVERDUE");
     setPage(1);
-    setView("list");
+    if (view !== "map") setView("list");
   };
+  const markers = queue.data?.markers ?? [];
 
   return (
     <AdminShell navActive="queue">
@@ -121,16 +131,23 @@ export default function AdminDashboardPage() {
               </div>
             </div>
             <div aria-label="Status filters" className="flex flex-wrap items-center gap-2">
-              {STATUS_FILTERS.map((f) => (
-                <button key={f.key} type="button" onClick={() => applyFilter(f.key)}
-                  data-testid={`admin-dashboard.button.${f.testid}-${counts[f.key] ?? 0}`}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${status === f.key && !overdueOnly ? "bg-primary text-primary-foreground" : `border border-border bg-surface ${f.cls}`}`}>
-                  <span aria-hidden="true">{f.icon}</span> {f.label} · {counts[f.key] ?? 0}
-                </button>
-              ))}
+              {STATUS_FILTERS.map((f) => {
+                const selected = status === f.key && !overdueOnly;
+                return (
+                  <button key={f.key} type="button" onClick={() => applyFilter(f.key)}
+                    aria-pressed={selected}
+                    data-testid={`admin-dashboard.button.${f.testid}-${counts[f.key] ?? 0}`}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${selected ? CHIP_SELECTED : CHIP_IDLE}`}>
+                    {f.dot
+                      ? <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-full ${f.dot}`} />
+                      : <span aria-hidden="true">{f.icon}</span>} {f.label} · {counts[f.key] ?? 0}
+                  </button>
+                );
+              })}
               <button type="button" data-testid={`admin-dashboard.button.${overdue}-overdue`}
-                onClick={() => { setOverdueOnly(true); setStatus("ALL"); setPage(1); setView("list"); }}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${overdueOnly ? "bg-primary text-primary-foreground" : "bg-error text-error-foreground"}`}>
+                onClick={() => applyFilter("OVERDUE")}
+                aria-pressed={overdueOnly}
+                className={`inline-flex items-center gap-1.5 rounded-full bg-error px-3 py-1.5 text-xs font-semibold text-error-foreground ${overdueOnly ? "ring-2 ring-primary ring-offset-2 ring-offset-surface" : ""}`}>
                 <AlarmClock className="h-3.5 w-3.5" /> {overdue} overdue
               </button>
             </div>
@@ -143,7 +160,7 @@ export default function AdminDashboardPage() {
             <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
               <section aria-label="Application map" className="rounded-xl border border-border bg-surface shadow-sm xl:col-span-2">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3 sm:px-5">
-                  <h2 className="font-display text-lg font-semibold">Grid map — {total} dossiers</h2>
+                  <h2 className="font-display text-lg font-semibold">Grid map — {queue.data?.total ?? 0} dossiers</h2>
                   <span className="inline-flex items-center gap-1 rounded-full bg-surface-alt px-2 py-0.5 font-mono text-xs">
                     <RefreshCw className="h-3.5 w-3.5 text-success" /> live feed
                   </span>
@@ -167,12 +184,26 @@ export default function AdminDashboardPage() {
                   ) : queue.loading ? (
                     <div className="skeleton h-72 rounded-xl" aria-label="Loading map" />
                   ) : (
-                    <ErrorBoundary
-                      fallback={(error) => (
-                        <MapErrorCard message={error.message} onWorkFromList={() => setView("list")} />
-                      )}>
-                      <MapCanvas markers={queue.data?.markers ?? []} onOpen={(id) => navigate(`/admin-application-detail?id=${id}`)} />
-                    </ErrorBoundary>
+                    <div className="relative">
+                      <ErrorBoundary
+                        fallback={(error) => (
+                          <MapErrorCard message={error.message} onWorkFromList={() => setView("list")} />
+                        )}>
+                        <MapCanvas markers={markers} onOpen={(id) => navigate(`/admin-application-detail?id=${id}`)} />
+                      </ErrorBoundary>
+                      {/* empty filter keeps the (pin-less) map; the notice makes it readable */}
+                      {markers.length === 0 && (
+                        <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-4">
+                          <div role="status" data-testid="admin-dashboard.status.no-dossier-matches"
+                            className="max-w-sm rounded-xl border border-border bg-surface/95 px-5 py-4 text-center shadow-sm">
+                            <p className="font-semibold">No dossier matches this filter</p>
+                            <p className="mt-1 text-sm text-muted-foreground">
+                              Pick another status or go back to All to see every dossier again.
+                            </p>
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   )}
                   <div aria-label="Map legend" className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border pt-3 text-xs font-medium">
                     {[["chart-1", "Submitted"], ["success", "Approved"], ["accent", "With conditions"], ["error", "Rejected"]].map(([token, label]) => (
@@ -366,7 +397,7 @@ export default function AdminDashboardPage() {
                       <p className="mt-0.5 text-muted-foreground">Positions are approximate. The queue stays fully usable.</p>
                     </div>
                   </div>
-                  <OfflineCanvas markers={queue.data?.markers ?? []} counts={counts} onOpen={(id) => navigate(`/admin-application-detail?id=${id}`)} />
+                  <OfflineCanvas markers={markers} counts={counts} onOpen={(id) => navigate(`/admin-application-detail?id=${id}`)} />
                   <div className="mt-3 flex flex-wrap gap-2">
                     <button type="button" onClick={() => setView("map")} data-testid="admin-dashboard.button.i-want-to-retry-the-live-map"
                       className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground">

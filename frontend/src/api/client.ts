@@ -71,7 +71,8 @@ export const api = {
       { method: "POST", body: form });
   },
 
-  queue: () => request<Queue>("/admin/queue"),
+  queue: (params: { status?: string; q?: string; overdue?: boolean } = {}) =>
+    request<Queue>(`/admin/queue${qs(params)}`),
   adminList: (params: { status?: string; q?: string; overdue?: boolean; sort?: string;
     dir?: string; page?: number; page_size?: number }) =>
     request<Paged<AdminRow>>(`/admin/applications${qs(params)}`),

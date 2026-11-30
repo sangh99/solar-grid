@@ -1,8 +1,9 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { AuthProvider } from "../kit/auth";
 import { ErrorBoundary, MapErrorCard } from "../kit/error-boundary";
+import { api } from "../api/client";
 
 const { marker, row } = vi.hoisted(() => ({
   marker: { id: 1, reference: "SG-2026-1001", lat: 52.5, lng: 13.4, city: "Berlin",
@@ -94,6 +95,50 @@ describe("AdminDashboardPage map view", () => {
     expect(screen.queryByText(/The map could not be drawn/)).not.toBeInTheDocument();
     expect(warn).toHaveBeenCalledTimes(1);
     warn.mockRestore();
+  });
+});
+
+describe("AdminDashboardPage status filter chips", () => {
+  it("keeps the All chip neutral when unselected and reserves bg-primary for the selection", async () => {
+    await renderDashboard();
+    const all = () => screen.getByTestId("admin-dashboard.button.all-1");
+    const submitted = () => screen.getByTestId("admin-dashboard.button.submitted-1");
+    // selected by default
+    expect(all().className).toMatch(/bg-primary/);
+    expect(all().className).toMatch(/text-primary-foreground/);
+
+    fireEvent.click(submitted());
+    await waitFor(() => expect(submitted().className).toMatch(/bg-primary/));
+    expect(submitted().className).toMatch(/text-primary-foreground/);
+    // unselected: no bg-primary, readable foreground text over the surface
+    expect(all().className).not.toMatch(/bg-primary/);
+    expect(all().className).toMatch(/bg-surface/);
+    expect(all().className).toMatch(/text-foreground/);
+    expect(all().className).toMatch(/border-border/);
+  });
+
+  it("filters in place and keeps the Map view active", async () => {
+    await renderDashboard();
+    expect(screen.getByTestId("admin-dashboard.button.map")).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByTestId("admin-dashboard.button.submitted-1"));
+    await waitFor(() => expect((api.queue as ReturnType<typeof vi.fn>).mock.calls.at(-1)?.[0])
+      .toEqual({ status: "SUBMITTED", overdue: false }));
+    expect(screen.getByTestId("admin-dashboard.button.map")).toHaveAttribute("aria-pressed", "true");
+    expect(api.adminList).not.toHaveBeenCalled();
+  });
+
+  it("keeps the map on screen with a readable notice when nothing matches", async () => {
+    const queue = api.queue as ReturnType<typeof vi.fn>;
+    const full = await queue();
+    queue.mockImplementation(async (params?: { status?: string }) => (
+      params?.status === "REJECTED" ? { ...full, total: 0, markers: [], overdue: [] } : full));
+    await renderDashboard();
+    fireEvent.click(screen.getByTestId("admin-dashboard.button.rejected-0"));
+    await waitFor(() => expect(screen.getByTestId("admin-dashboard.status.no-dossier-matches"))
+      .toHaveTextContent("No dossier matches this filter"));
+    // the map canvas stays mounted — no blank box, no unmount/refit churn
+    expect(screen.getByLabelText("Clustered map of applications")).toBeInTheDocument();
+    expect(screen.getByText(/Grid map — 0 dossiers/)).toBeInTheDocument();
   });
 });
 
